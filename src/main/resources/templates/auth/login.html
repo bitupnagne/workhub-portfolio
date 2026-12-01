@@ -30,13 +30,14 @@
       </header>
     <div class="login-form">
       <div class="banner muted-note" th:if="${publicDemo}">
-        <strong>WorkHub 포트폴리오 데모</strong><br>
-        가상 데이터로 프로젝트와 주간보고를 체험하세요. 개인정보는 입력하지 마세요.
+        <strong>WorkHub 공용 작업공간</strong><br>
+        가상 회사 데이터로 업무, 결재, 주간보고를 체험하세요. 변경 내용은 저장되며 개인정보는 입력하지 마세요.
+        로그인 후 계정 메뉴의 <b>AI 연결 (MCP)</b>에서 Claude 같은 AI 를 연결해 볼 수 있습니다.
         <p>
           <button class="btn" type="button" data-demo-user="demo.admin">관리자 계정 채우기</button>
           <button class="btn" type="button" data-demo-user="demo.user102">직원 계정 채우기</button>
         </p>
-        <small>공개 데모 비밀번호: <span th:text="${publicDemoPassword}"></span> · 계정·보안 설정과 외부 연동은 제한됩니다.</small>
+        <small>공통 비밀번호: <span th:text="${publicDemoPassword}"></span> · 공용 계정의 로그인 정보와 보안·외부 연동 설정은 보호됩니다.</small>
       </div>
       <div class="banner err" th:if="${param.error}">아이디 또는 비밀번호가 올바르지 않습니다.</div>
       <div class="banner warn" th:if="${param.locked}">로그인 실패가 많아 계정이 일시 잠겼습니다. 약 10분 후 다시 시도해 주세요.</div>

@@ -1,5 +1,6 @@
 package com.portfolio.worksystem.service;
 
+import com.portfolio.worksystem.config.PortfolioPublicDemoPolicy;
 import com.portfolio.worksystem.controller.OtpController;
 import com.portfolio.worksystem.dto.DesktopAuthResponse;
 import com.portfolio.worksystem.dto.DesktopAttendancePayload;
@@ -24,6 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -50,6 +52,9 @@ public class DesktopAuthService {
     private final LoginAttemptService loginAttemptService;
     private final SystemSettingsService systemSettingsService;
 
+    @Value("${app.portfolio.public-demo:${PORTFOLIO_PUBLIC_DEMO:false}}")
+    private boolean publicDemo;
+
     /**
      * [보안] OTP가 필요한데 아직 검증하지 못한 데스크톱 로그인 세션 표시.
      * 이 값이 세션에 있으면 {@code DesktopOtpPendingGuardConfig} 가 OTP 엔드포인트 외 보호 리소스를 401로 차단한다.
@@ -62,6 +67,8 @@ public class DesktopAuthService {
         if (!StringUtils.hasText(username) || !StringUtils.hasText(password)) {
             throw new ResponseStatusException(UNAUTHORIZED, "아이디와 비밀번호를 입력하세요.");
         }
+        // 공개 데모(공용 작업공간)는 같은 체험 계정을 여러 방문자가 동시에 쓰므로 "한 기기만 로그인" 제한을 두지 않는다.
+        // 비밀번호 확인, 연속 실패 잠금, 계정 보호는 그대로 적용된다.
         // brute-force 방어(웹 로그인과 동일 정책: 5회 실패 시 10분 잠금). 429로 구분 가능하게.
         if (loginAttemptService.isBlocked(username)) {
             throw new ResponseStatusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
@@ -74,7 +81,7 @@ public class DesktopAuthService {
         }
         loginAttemptService.reset(username);
         LocalDateTime now = LocalDateTime.now(SERVICE_ZONE);
-        DesktopDeviceToken activeToken = desktopAuthMapper.findLatestActiveDeviceTokenByUserId(user.getId(), now);
+        DesktopDeviceToken activeToken = publicDemo ? null : desktopAuthMapper.findLatestActiveDeviceTokenByUserId(user.getId(), now);
         if (activeToken != null && !force) {
             throw new DesktopLoginConflictException(activeToken.getDeviceName());
         }
@@ -93,7 +100,7 @@ public class DesktopAuthService {
         token.setUserId(user.getId());
         token.setTokenHash(hash(rawToken));
         token.setDeviceName(normalizeDeviceName(deviceName));
-        token.setExpiresAt(now.plusDays(90));
+        token.setExpiresAt(publicDemo ? now.plusHours(8) : now.plusDays(90));
         desktopAuthMapper.insertDeviceToken(token);
 
         applyDesktopOtpGate(principal, request);
@@ -130,6 +137,7 @@ public class DesktopAuthService {
 
     @Transactional
     public String createSsoToken(CustomUserDetails user, String redirectPath, HttpServletRequest request) {
+        rejectPublicDemoSso();
         String rawToken = newToken();
         DesktopSsoToken token = new DesktopSsoToken();
         token.setUserId(user.getUserId());
@@ -146,6 +154,7 @@ public class DesktopAuthService {
 
     @Transactional
     public String consumeSso(String rawToken, HttpServletRequest request) {
+        rejectPublicDemoSso();
         LocalDateTime now = LocalDateTime.now(SERVICE_ZONE);
         DesktopSsoToken token = desktopAuthMapper.findUsableSsoToken(hash(rawToken), now);
         if (token == null) {
@@ -251,11 +260,16 @@ public class DesktopAuthService {
      */
     private void applyDesktopOtpGate(CustomUserDetails principal, HttpServletRequest request) {
         var session = request.getSession(true);
-        if (otpRequired(principal)) {
+        if (!publicDemo && otpRequired(principal)) {
             session.setAttribute(OTP_PENDING_SESSION, Boolean.TRUE);
         } else {
             session.removeAttribute(OTP_PENDING_SESSION);
         }
+    }
+
+    private void rejectPublicDemoSso() {
+        if (publicDemo) throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                PortfolioPublicDemoPolicy.MESSAGE);
     }
 
     private String normalizeDeviceName(String deviceName) {

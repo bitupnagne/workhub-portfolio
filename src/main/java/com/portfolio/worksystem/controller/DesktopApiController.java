@@ -50,6 +50,9 @@ public class DesktopApiController {
     private final com.portfolio.worksystem.service.OvertimeNoticeService overtimeNoticeService;
     private final com.portfolio.worksystem.service.AttendanceCheckService attendanceCheckService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.portfolio.public-demo:${PORTFOLIO_PUBLIC_DEMO:false}}")
+    private boolean publicDemo;
+
     @PostMapping("/api/desktop/login")
     public DesktopAuthResponse login(@RequestBody DesktopLoginRequest form, HttpServletRequest request) {
         return desktopAuthService.login(form.username(), form.password(), form.deviceName(),
@@ -92,6 +95,7 @@ public class DesktopApiController {
     /** 데스크톱 앱이 "웹 열기" 2단 메뉴(오피스/배포)에서 배포 항목 노출 여부를 판단하기 위한 연동 상태. */
     @GetMapping("/api/desktop/integrations")
     public Map<String, Object> integrations(@AuthenticationPrincipal CustomUserDetails user) {
+        if (publicDemo) return Map.of("deploySsoLinked", false);
         boolean deployLinked = user != null && deploySsoService.findActive(user.getUserId()) != null;
         return Map.of("deploySsoLinked", deployLinked);
     }
@@ -109,6 +113,7 @@ public class DesktopApiController {
     /** 앱 시작 시: 이 계정에 OTP가 필요한지/등록됐는지. */
     @GetMapping("/api/desktop/otp/state")
     public Map<String, Object> otpState(@AuthenticationPrincipal CustomUserDetails user) {
+        if (publicDemo) return Map.of("required", false, "enrolled", false);
         return Map.of("required", otpRequiredFor(user), "enrolled", user.isOtpEnabled());
     }
 

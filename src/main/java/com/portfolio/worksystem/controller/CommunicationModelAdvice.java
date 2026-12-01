@@ -28,9 +28,13 @@ public class CommunicationModelAdvice {
     private final com.portfolio.worksystem.service.OvertimeNoticeService overtimeNoticeService;
     private final com.portfolio.worksystem.service.AdminPermissionService adminPermissionService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.portfolio.public-demo:${PORTFOLIO_PUBLIC_DEMO:false}}")
+    private boolean publicDemo;
+
     @ModelAttribute
     public void addCommunicationCounts(Model model) {
         model.addAttribute("releaseFeatures", releaseFeatures);
+        model.addAttribute("publicDemo", publicDemo);
         model.addAttribute("homeUrl", releaseFeatures.getHomeUrl());
         if (isApiRequest()) {
             return;

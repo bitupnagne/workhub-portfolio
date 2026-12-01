@@ -68,11 +68,11 @@ class PortfolioPublicDemoSecurityTest {
     @Test @WithMockUser(roles = {"SUPER_ADMIN", "SYSTEM_ADMIN"})
     void sharedAccountsCannotChangeCredentialsOrReachExternalIntegrations() throws Exception {
         for (String path : List.of("/admin/system/deploy-integration", "/admin/system/otp-policy",
-                "/admin/users/102/password-reset", "/mypage/password", "/otp/confirm", "/admin/releases")) {
+                "/otp/confirm", "/admin/releases")) {
             mvc.perform(post(path).with(csrf())).andExpect(redirectedUrl("/demo-restricted"));
         }
         mvc.perform(post("/api/internal/deploy/notifications").with(csrf()))
-                .andExpect(status().isForbidden()).andExpect(content().string(org.hamcrest.Matchers.containsString("공개 데모")));
+                .andExpect(status().isForbidden()).andExpect(content().string(org.hamcrest.Matchers.containsString("공용 작업공간")));
         mvc.perform(get("/api/desktop/otp/setup"))
                 .andExpect(status().isForbidden());
     }

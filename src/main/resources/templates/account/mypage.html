@@ -24,7 +24,7 @@
           <button type="button" data-tab="security" role="tab">보안</button>
           <button type="button" data-tab="signature" role="tab" th:if="${releaseFeatures.attendanceEnabled}">서명</button>
           <button type="button" data-tab="delegate" role="tab" th:if="${showDelegations}">부재·대리</button>
-          <button type="button" data-tab="link" role="tab" th:if="${releaseFeatures.deployEnabled}">연동</button>
+          <button type="button" data-tab="link" role="tab" th:if="${releaseFeatures.deployEnabled and !publicDemo}">연동</button>
         </div>
         <div data-tab-panel="info" role="tabpanel">
       <!-- [UX31] 일반 사용자는 본인 정보/계정 설정을 이 화면에서, 휴가·근태 내역은 '휴가·근태' 메뉴에서 -->
@@ -165,8 +165,8 @@
             </div>
           </section>
         </div>
-        <div data-tab-panel="link" role="tabpanel" hidden th:if="${releaseFeatures.deployEnabled}">
-      <section class="admin-form-panel mypage-sso-panel" th:if="${releaseFeatures.deployEnabled}">
+        <div data-tab-panel="link" role="tabpanel" hidden th:if="${releaseFeatures.deployEnabled and !publicDemo}">
+      <section class="admin-form-panel mypage-sso-panel" th:if="${releaseFeatures.deployEnabled and !publicDemo}">
         <div class="form-section-title">배포시스템 SSO 연동</div>
         <div th:if="${deploySsoLink != null}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div>

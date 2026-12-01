@@ -23,6 +23,8 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 @Service
 public class OrganizationService {
+    @org.springframework.beans.factory.annotation.Value("${app.portfolio.public-demo:${PORTFOLIO_PUBLIC_DEMO:false}}")
+    private boolean publicDemo;
     public static final String REPORT_ADMIN_TEAM_CODE = "REPORT_ADMIN_TEAM_CODE";
     private static final Set<String> ADMIN_LEVEL_ROLES = Set.of("SUPER_ADMIN", "SYSTEM_ADMIN", "REPORT_ADMIN", "HR_ADMIN", "ERP_ADMIN", "NOTICE_ADMIN");
     private static final Set<String> ORG_NODE_TYPES = Set.of("ROOT", "DIVISION", "TEAM");
@@ -348,6 +350,7 @@ public class OrganizationService {
         if (target == null) {
             throw new BusinessException("대상 직원을 찾을 수 없습니다.");
         }
+        requireMutableCredentials(target);
         boolean self = currentUser.getUserId().equals(targetUserId);
         boolean targetHasSuper = userMapper.findRolesByUserId(targetUserId).contains("SUPER_ADMIN");
 
@@ -457,7 +460,8 @@ public class OrganizationService {
     }
 
     /** An operator-supplied initial password is required; this source contains no shared credential. */
-    @org.springframework.beans.factory.annotation.Value("${app.accounts.initial-password:${WORKHUB_INITIAL_PASSWORD:}}")
+    // 공개 데모에서 별도 값이 없으면 공용 비밀번호를 쓴다(방문자가 만든 직원 계정으로도 로그인해 볼 수 있게).
+    @org.springframework.beans.factory.annotation.Value("${app.accounts.initial-password:${WORKHUB_INITIAL_PASSWORD:${PORTFOLIO_DEMO_PASSWORD:}}}")
     private String initialPassword;
 
     private String requiredInitialPassword() {
@@ -480,6 +484,7 @@ public class OrganizationService {
         if (user == null) {
             throw new BusinessException("직원을 찾을 수 없습니다.");
         }
+        requireMutableCredentials(user);
         userMapper.updatePassword(userId, passwordEncoder.encode(requiredInitialPassword()));
         userMapper.updateMustChangePassword(userId, true);
     }
@@ -487,6 +492,7 @@ public class OrganizationService {
     /** [보안] 관리자에 의한 대상 사용자 OTP 강제 초기화 — 분실 대응. 대상자는 다음 로그인 시 재등록. */
     @Transactional
     public void resetOtp(Long userId, CustomUserDetails currentUser) {
+        if (publicDemo) throw new BusinessException(com.portfolio.worksystem.config.PortfolioPublicDemoPolicy.MESSAGE);
         if (!canManageOrganization(currentUser)) {
             throw new BusinessException("OTP 초기화 권한이 없습니다.");
         }
@@ -506,6 +512,7 @@ public class OrganizationService {
         if (user == null) {
             throw new BusinessException("직원을 찾을 수 없습니다.");
         }
+        if (!form.active()) requireMutableCredentials(user);
         // [B9] 수정 전 모습을 떠 둔다 — 아래에서 같은 객체를 고치므로 지금 복사해야 비교가 된다.
         UserAccount before = UserChangeLogService.snapshot(user);
         Long effectiveTeamId = form.teamId() == null ? null : requireAssignableTeam(form.teamId()).getId();
@@ -593,6 +600,7 @@ public class OrganizationService {
         if (user == null) {
             throw new BusinessException("직원을 찾을 수 없습니다.");
         }
+        requireMutableCredentials(user);
         user.setRoles(userMapper.findRolesByUserId(user.getId()));
         if (isAdminLevel(user) && !currentUser.isSystemAdmin()) {
             throw new BusinessException("관리자 권한 계정 삭제는 시스템 관리자만 가능합니다.");
@@ -623,6 +631,7 @@ public class OrganizationService {
             throw new BusinessException("소속 직원이 있는 조직은 삭제할 수 없습니다.");
         }
         if (team.isAssignableTeam() && team.getLeaderUserId() != null) {
+            requireMutableCredentials(userMapper.findById(team.getLeaderUserId()));
             userMapper.removeRole(team.getLeaderUserId(), "TEAM_LEADER");
         }
         teamMapper.deactivateTeam(teamId);
@@ -637,6 +646,10 @@ public class OrganizationService {
         Team team = teamMapper.findById(teamId);
         if (team == null || !Boolean.TRUE.equals(team.getActive())) {
             throw new BusinessException("조직을 찾을 수 없습니다.");
+        }
+        if (team.isAssignableTeam() && !java.util.Objects.equals(team.getLeaderUserId(), leaderUserId)) {
+            if (team.getLeaderUserId() != null) requireMutableCredentials(userMapper.findById(team.getLeaderUserId()));
+            if (leaderUserId != null) requireMutableCredentials(userMapper.findById(leaderUserId));
         }
         Long normalizedLeaderId = leaderUserId;
         if (normalizedLeaderId != null) {
@@ -708,6 +721,10 @@ public class OrganizationService {
     }
 
     private void clearTeamLeaderAssignmentIfMoved(Long userId, Long targetTeamId) {
+        if (publicDemo && findOrganizationNodes().stream().anyMatch(team -> team.isAssignableTeam()
+                && userId.equals(team.getLeaderUserId()) && !team.getId().equals(targetTeamId))) {
+            requireMutableCredentials(userMapper.findById(userId));
+        }
         boolean cleared = false;
         for (Team team : findOrganizationNodes()) {
             if (team.isAssignableTeam()
@@ -731,6 +748,13 @@ public class OrganizationService {
                 .filter(t -> !Boolean.FALSE.equals(t.getActive()))
                 .filter(Team::isMembershipAssignable)
                 .toList();
+    }
+
+    /** 공개 데모의 공용 체험 계정은 비밀번호, 권한, 활성 상태, 조직장 지정을 바꿀 수 없다. */
+    private void requireMutableCredentials(UserAccount account) {
+        if (publicDemo && account != null && com.portfolio.worksystem.config.PortfolioPublicDemoPolicy.isSharedAccount(account.getUsername())) {
+            throw new BusinessException(com.portfolio.worksystem.config.PortfolioPublicDemoPolicy.SHARED_ACCOUNT_MESSAGE);
+        }
     }
 
     private String normalizeNodeType(String nodeType) {

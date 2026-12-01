@@ -29,6 +29,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 @lombok.extern.slf4j.Slf4j
 public class AccountService {
+    @org.springframework.beans.factory.annotation.Value("${app.portfolio.public-demo:${PORTFOLIO_PUBLIC_DEMO:false}}")
+    private boolean publicDemo;
     private static final long MAX_PROFILE_IMAGE_BYTES = 2L * 1024L * 1024L;
     private static final long MAX_SIGNATURE_BYTES = 1L * 1024L * 1024L;
     private static final long MAX_NOTICE_IMAGE_BYTES = 5L * 1024L * 1024L;
@@ -63,6 +65,9 @@ public class AccountService {
         UserAccount user = userMapper.findById(currentUser.getUserId());
         if (user == null) {
             throw new BusinessException("사용자를 찾을 수 없습니다.");
+        }
+        if (publicDemo && com.portfolio.worksystem.config.PortfolioPublicDemoPolicy.isSharedAccount(user.getUsername())) {
+            throw new BusinessException(com.portfolio.worksystem.config.PortfolioPublicDemoPolicy.SHARED_ACCOUNT_MESSAGE);
         }
         if (!passwordEncoder.matches(form.currentPassword(), user.getPassword())) {
             throw new BusinessException("현재 비밀번호가 올바르지 않습니다.");
