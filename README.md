@@ -53,6 +53,35 @@ flowchart LR
   App --> Storage[Application-owned attachment storage]
 ```
 
+## AI 연결 (MCP) / AI agent access
+
+Claude 같은 AI 클라이언트가 [Model Context Protocol](https://modelcontextprotocol.io)로 WorkHub 기능을 도구처럼 호출할 수 있습니다. 공식 MCP Java SDK의 Streamable HTTP 무상태 전송을 `POST /mcp` 한 곳에 붙였습니다.
+
+```mermaid
+sequenceDiagram
+  participant AI as AI 클라이언트
+  participant F as Bearer 토큰 필터
+  participant T as MCP 도구
+  participant S as 기존 HrService / ApprovalService
+  participant P as 결재자(사람)
+  AI->>F: tools/call request_leave (Authorization: Bearer)
+  F->>F: 토큰 해시 확인, 만료/폐기, 토큰별 호출 제한
+  F->>T: 호출 주체(사용자 ID) 전달
+  T->>S: 화면과 같은 서비스 메서드 호출 (권한, 잔여, 중복 검사 공유)
+  S-->>T: 결재 대기 문서 생성 (사유에 [AI 요청] 표시)
+  T-->>AI: requestId, 결재선
+  P->>S: WorkHub 화면에서 승인 또는 반려
+```
+
+- **권한은 토큰 주인을 그대로 따른다.** 로그인한 사용자가 `AI 연결 (MCP)` 화면에서 24시간짜리 토큰을 직접 발급하고, 원문은 한 번만 보여 준 뒤 SHA-256 해시만 저장한다. 폐기하면 즉시 끊긴다.
+- **AI는 요청까지만 한다.** 조회 7개와 쓰기 2개(`request_leave`, `withdraw_leave_request`)만 제공한다. 승인, 반려, 인사 변경, 삭제 도구는 일부러 만들지 않았다. 휴가 회수는 화면보다 좁게 본인 신청만 허용한다.
+- **모든 호출을 남긴다.** 성공, 업무 규칙 거절, 오류를 `mcp_tool_calls`에 별도 트랜잭션으로 기록하고, 사용자는 화면과 `list_my_ai_activity` 도구로 확인한다.
+- **세션, 쿠키, CSRF와 분리된 전용 보안 체인**에서 처리하고, 토큰별로 분당 30회, 하루 500회로 호출을 제한한다.
+
+```powershell
+claude mcp add --transport http workhub https://<서버>/mcp --header "Authorization: Bearer <발급한 토큰>"
+```
+
 ## 빌드와 테스트 / Build and test
 
 JDK 21, Maven Wrapper, Node.js 22 이상이 필요합니다. 전체 Java 테스트는 Docker 와 일회용 MariaDB Testcontainers 를 사용합니다. 테스트 DB 는 테스트마다 분리되며 기존 DB 연결 설정을 쓰지 않습니다.
@@ -71,7 +100,7 @@ Linux 에서는 `sh ./mvnw -B -ntp test` 로 실행합니다. Docker 엔진과 �
 java -jar (Get-Item target/*.jar) --spring.config.additional-location=file:<외부 설정 폴더>/
 ```
 
-환경 파일, YAML, 연결 설정과 비밀번호 예제는 제공하지 않습니다. `src/main/resources/application.properties`에는 동작 기본값만 있고, DB 접속 정보와 비밀값은 외부 설정이나 환경 변수로 넣습니다. 빈 DB에는 Flyway 마이그레이션 V1~V97이 적용됩니다. 최초 관리자 설정을 주면 첫 기동 때 관리자 계정을 하나 만듭니다.
+환경 파일, YAML, 연결 설정과 비밀번호 예제는 제공하지 않습니다. `src/main/resources/application.properties`에는 동작 기본값만 있고, DB 접속 정보와 비밀값은 외부 설정이나 환경 변수로 넣습니다. 빈 DB에는 Flyway 마이그레이션 V1~V98이 적용됩니다. 최초 관리자 설정을 주면 첫 기동 때 관리자 계정을 하나 만듭니다.
 
 | 목적 | 설정 이름 |
 | --- | --- |
