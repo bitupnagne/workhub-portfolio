@@ -179,7 +179,7 @@
             <div class="dash-person" th:each="leave : ${todayLeaves}">
               <span class="dash-dot leave"></span>
               <b th:text="${leave.memberName}">홍길동</b>
-              <em th:text="${leave.type.label}">연차</em>
+              <em th:text="${leave.typeLabel != null ? leave.typeLabel : leave.type}">연차</em>
             </div>
             <div class="dash-person" th:each="trip : ${todayTrips}">
               <span class="dash-dot trip"></span>
