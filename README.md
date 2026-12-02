@@ -55,7 +55,7 @@ flowchart LR
 
 ## AI 연결 (MCP) / AI agent access
 
-Claude 같은 AI 클라이언트가 [Model Context Protocol](https://modelcontextprotocol.io)로 WorkHub 기능을 도구처럼 호출할 수 있습니다. 공식 MCP Java SDK의 Streamable HTTP 무상태 전송을 `POST /mcp` 한 곳에 붙였습니다.
+Claude 같은 AI 클라이언트가 [Model Context Protocol](https://modelcontextprotocol.io)로 WorkHub 기능을 도구처럼 호출할 수 있습니다. **Spring AI MCP Server**(`spring-ai-starter-mcp-server-webmvc`, 무상태 Streamable HTTP)로 `POST /mcp` 한 곳에서 제공하며, 도구는 `@McpTool` 메서드로 정의해 입력 JSON Schema 가 자동 생성됩니다.
 
 ```mermaid
 sequenceDiagram

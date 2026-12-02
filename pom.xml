@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.7</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -20,20 +20,14 @@
     <properties>
         <java.version>21</java.version>
         <mybatis-spring-boot.version>4.0.1</mybatis-spring-boot.version>
-        <mcp-sdk.version>2.2.0</mcp-sdk.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
     <dependencies>
-        <!-- MCP (Model Context Protocol) 서버: AI 클라이언트가 WorkHub 기능을 도구로 호출 -->
+        <!-- MCP (Model Context Protocol) 서버: Spring AI MCP Server (Spring MVC, Streamable HTTP) -->
         <dependency>
-            <groupId>io.modelcontextprotocol.sdk</groupId>
-            <artifactId>mcp-core</artifactId>
-            <version>${mcp-sdk.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.modelcontextprotocol.sdk</groupId>
-            <artifactId>mcp-json-jackson3</artifactId>
-            <version>${mcp-sdk.version}</version>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -144,6 +138,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>testcontainers-bom</artifactId>

@@ -107,7 +107,7 @@
             <tbody>
             <tr th:each="tool : ${toolList}">
               <td th:text="${tool.name()}">get_my_profile</td>
-              <td th:text="${tool.annotations() != null and tool.annotations().readOnlyHint() ? '조회' : '결재 요청'}">조회</td>
+              <td th:text="${tool.readOnly() ? '조회' : '결재 요청'}">조회</td>
               <td th:text="${tool.description()}">설명</td>
             </tr>
             </tbody>

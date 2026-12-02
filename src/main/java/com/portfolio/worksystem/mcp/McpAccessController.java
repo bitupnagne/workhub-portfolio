@@ -19,8 +19,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class McpAccessController {
     private final McpTokenService tokenService;
     private final McpAuditService auditService;
-    private final WorkHubMcpTools tools;
-    private final io.modelcontextprotocol.json.McpJsonMapper mcpJsonMapper;
     private final com.portfolio.worksystem.service.OrganizationService organizationService;
 
     @GetMapping("/mcp-access")
@@ -35,7 +33,7 @@ public class McpAccessController {
         model.addAttribute("mcpUrl", ServletUriComponentsBuilder.fromCurrentContextPath().path(McpServerConfig.ENDPOINT).toUriString());
         model.addAttribute("tokens", tokenService.tokens(user.getUserId()));
         model.addAttribute("calls", auditService.recent(user.getUserId(), 30));
-        model.addAttribute("toolList", tools.specifications(mcpJsonMapper).stream().map(s -> s.tool()).toList());
+        model.addAttribute("toolList", WorkHubMcpTools.toolInfos());
         model.addAttribute("now", tokenService.now());
         return "account/mcp-access";
     }

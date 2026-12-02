@@ -82,7 +82,10 @@ class ForceWebLoginAuthenticationTest {
         // The provider returns the canonical account name; session expiry must use it.
         MockHttpServletRequestBuilder request = loginRequest(USER.toUpperCase(java.util.Locale.ROOT), PASSWORD, true);
         MockHttpSession preLogin = new MockHttpSession();
+        preLogin.setNew(false); // 실제 브라우저처럼 로그인 화면에서 이미 쓰던 세션으로 로그인한다
         String beforeFixation = preLogin.getId();
+        // 실제 브라우저처럼 쿠키로 보낸 세션 ID 가 유효한 상태에서 로그인한다(Security 7.2 는 요청된 세션이 있을 때 ID 를 교체).
+        request.with(r -> { r.setRequestedSessionId(beforeFixation); r.setRequestedSessionIdValid(true); return r; });
         MvcResult result = mvc.perform(request.session(preLogin)).andExpect(redirectedUrl("/org"))
                 .andExpect(authenticated().withUsername(USER)).andReturn();
         MockHttpSession second = (MockHttpSession) result.getRequest().getSession(false);

@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 통과하면 호출 주체를 요청 속성에 담아 MCP 전송 계층(contextExtractor)으로 넘긴다.
  */
 public class McpBearerTokenFilter extends OncePerRequestFilter {
+    static final long MAX_REQUEST_BYTES = 64 * 1024;
     private final McpTokenService tokenService;
     private final McpRateLimiter rateLimiter;
 
@@ -24,6 +25,10 @@ public class McpBearerTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (request.getContentLengthLong() > MAX_REQUEST_BYTES) {
+            write(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "요청 본문은 64KB 이하여야 합니다.");
+            return;
+        }
         String header = request.getHeader("Authorization");
         String raw = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7) ? header.substring(7).strip() : null;
         Optional<McpCaller> caller = tokenService.authenticate(raw);
